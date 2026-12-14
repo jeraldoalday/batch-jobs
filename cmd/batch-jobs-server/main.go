@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -51,7 +52,13 @@ func main() {
 	schedulePoll := flag.Duration("schedule-poll", scheduler.DefaultPollInterval, "how often to check for schedules that have come due")
 	autoMigrate := flag.Bool("migrate", true, "apply pending schema migrations on startup; with -migrate=false, refuse to start against a database that needs them")
 	shutdownTimeout := flag.Duration("shutdown-timeout", 10*time.Second, "how long to wait for in-flight requests to finish on SIGINT/SIGTERM before forcing shutdown")
+	showVersion := flag.Bool("version", false, "print the build version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println(buildVersion())
+		return
+	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: parseLevel(*logLevel)}))
 	slog.SetDefault(logger)
@@ -267,4 +274,31 @@ func parseLevel(s string) slog.Level {
 		return slog.LevelInfo
 	}
 	return l
+}
+
+// buildVersion reports the module version and VCS revision the binary was
+// built from, as recorded by the Go toolchain, so a running deployment can
+// be matched to a commit. Builds without that information (for example
+// `go run` of a single file) report "unknown".
+func buildVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "batch-jobs-server unknown"
+	}
+	version := info.Main.Version
+	if version == "" {
+		version = "unknown"
+	}
+	out := "batch-jobs-server " + version
+	for _, kv := range info.Settings {
+		switch kv.Key {
+		case "vcs.revision":
+			rev := kv.Value
+			if len(rev) > 12 {
+				rev = rev[:12]
+			}
+			out += " (" + rev + ")"
+		}
+	}
+	return out
 }

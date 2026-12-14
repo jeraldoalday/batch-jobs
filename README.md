@@ -663,6 +663,9 @@ binary wiring this up against a SQLite-backed queue lives in
 go run ./cmd/batch-jobs-server -addr :8080 -db jobs.db
 ```
 
+`-version` prints the module version and commit the binary was built from,
+then exits.
+
 Lease and recovery behaviour are flags too: `-lease-ttl` (negative disables
 leasing), `-reap-interval` (0 disables the reaper), and `-migrate=false` to
 refuse to start against a database whose schema this binary did not expect.

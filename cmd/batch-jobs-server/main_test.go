@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jeraldoalday/batch-jobs/internal/queue/sqlite"
@@ -51,5 +52,15 @@ func TestRequireMigratedSchemaAfterOpen(t *testing.T) {
 
 	if err := requireMigratedSchema(path); err != nil {
 		t.Errorf("requireMigratedSchema on a freshly migrated database: %v", err)
+	}
+}
+
+func TestBuildVersionNamesTheBinary(t *testing.T) {
+	got := buildVersion()
+	if !strings.HasPrefix(got, "batch-jobs-server ") {
+		t.Fatalf("buildVersion() = %q, want it to start with the binary name", got)
+	}
+	if strings.TrimPrefix(got, "batch-jobs-server ") == "" {
+		t.Fatalf("buildVersion() = %q, want a version after the name", got)
 	}
 }
