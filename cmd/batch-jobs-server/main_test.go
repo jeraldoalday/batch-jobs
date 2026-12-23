@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -62,5 +64,40 @@ func TestBuildVersionNamesTheBinary(t *testing.T) {
 	}
 	if strings.TrimPrefix(got, "batch-jobs-server ") == "" {
 		t.Fatalf("buildVersion() = %q, want a version after the name", got)
+	}
+}
+
+func TestNewLogHandlerJSONEmitsParseableRecords(t *testing.T) {
+	var buf bytes.Buffer
+	h, err := newLogHandler(&buf, "json", slog.LevelInfo)
+	if err != nil {
+		t.Fatalf("newLogHandler(json): %v", err)
+	}
+	slog.New(h).Info("hello", "k", "v")
+
+	var rec map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &rec); err != nil {
+		t.Fatalf("output %q is not JSON: %v", buf.String(), err)
+	}
+	if rec["msg"] != "hello" || rec["k"] != "v" {
+		t.Errorf("record = %v, want msg=hello k=v", rec)
+	}
+}
+
+func TestNewLogHandlerTextIsNotJSON(t *testing.T) {
+	var buf bytes.Buffer
+	h, err := newLogHandler(&buf, "text", slog.LevelInfo)
+	if err != nil {
+		t.Fatalf("newLogHandler(text): %v", err)
+	}
+	slog.New(h).Info("hello")
+	if !strings.Contains(buf.String(), "msg=hello") {
+		t.Errorf("output %q, want key=value text", buf.String())
+	}
+}
+
+func TestNewLogHandlerRejectsUnknownFormat(t *testing.T) {
+	if _, err := newLogHandler(&bytes.Buffer{}, "xml", slog.LevelInfo); err == nil {
+		t.Fatal("newLogHandler(xml) = nil error, want one naming the valid formats")
 	}
 }

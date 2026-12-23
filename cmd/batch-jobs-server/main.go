@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -38,6 +39,7 @@ func main() {
 	rateRPS := flag.Float64("rate-rps", 0, "requests per second allowed per client IP (0 disables rate limiting)")
 	rateBurst := flag.Int("rate-burst", 20, "burst size for per-client rate limiting")
 	logLevel := flag.String("log-level", "info", "log level: debug, info, warn, or error")
+	logFormat := flag.String("log-format", "text", "log format: text or json (json suits log aggregators)")
 	enableDashboard := flag.Bool("dashboard", true, "serve the web dashboard at /")
 	leaseTTL := flag.Duration("lease-ttl", sqlite.DefaultLeaseTTL, "how long a claimed job stays claimed without a heartbeat before it can be recovered (negative disables leasing)")
 	reapInterval := flag.Duration("reap-interval", sqlite.DefaultReapInterval, "how often to reclaim jobs whose worker died holding them (0 disables the reaper)")
@@ -60,7 +62,12 @@ func main() {
 		return
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: parseLevel(*logLevel)}))
+	handler, err := newLogHandler(os.Stderr, *logFormat, parseLevel(*logLevel))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "batch-jobs-server:", err)
+		os.Exit(2)
+	}
+	logger := slog.New(handler)
 	slog.SetDefault(logger)
 
 	retention := queue.Retention{
@@ -265,6 +272,19 @@ func requireMigratedSchema(path string) error {
 		return fmt.Errorf("%d migration(s) pending; run: batch-jobs-migrate -db %s up", pending, path)
 	}
 	return sqlitemigrate.Verify(db, sqlite.Migrations(), sqlite.MigrationsDir)
+}
+
+// newLogHandler builds the slog handler for the -log-format flag.
+func newLogHandler(w io.Writer, format string, level slog.Level) (slog.Handler, error) {
+	opts := &slog.HandlerOptions{Level: level}
+	switch format {
+	case "text":
+		return slog.NewTextHandler(w, opts), nil
+	case "json":
+		return slog.NewJSONHandler(w, opts), nil
+	default:
+		return nil, fmt.Errorf("invalid -log-format %q: want text or json", format)
+	}
 }
 
 func parseLevel(s string) slog.Level {

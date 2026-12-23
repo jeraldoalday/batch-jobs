@@ -664,7 +664,8 @@ go run ./cmd/batch-jobs-server -addr :8080 -db jobs.db
 ```
 
 `-version` prints the module version and commit the binary was built from,
-then exits.
+then exits. `-log-format json` switches the structured log output from
+`key=value` text to JSON lines for log aggregators (`-log-level` still applies).
 
 Lease and recovery behaviour are flags too: `-lease-ttl` (negative disables
 leasing), `-reap-interval` (0 disables the reaper), and `-migrate=false` to
